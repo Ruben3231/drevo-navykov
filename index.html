@@ -101,6 +101,16 @@
   .node-row .label.editing{flex:0 1 auto;min-width:0}
   .label mark{background:rgba(242,181,68,.35);color:#ffe6a8;border-radius:3px;padding:0 1px}
 
+  .hover-tip{
+    position:fixed;z-index:500;pointer-events:none;max-width:320px;
+    background:var(--panel-2);border:1px solid var(--accent);border-radius:10px;
+    padding:10px 13px;font-size:12.5px;line-height:1.5;box-shadow:0 10px 30px rgba(0,0,0,.45);
+    color:var(--text);opacity:0;transition:opacity .12s;
+  }
+  .hover-tip.show{opacity:1}
+  .hover-tip .ht-name{font-weight:700;margin-bottom:3px;color:var(--accent);word-break:break-word}
+  .hover-tip .ht-desc{color:var(--text);word-break:break-word}
+
   .controls{display:none;gap:4px;flex:none}
   .node-row:hover .controls{display:flex}
   .controls button{
@@ -327,6 +337,7 @@
 <input type="file" id="fileInput" accept=".json,application/json" style="display:none">
 
 <div class="toast" id="toast"></div>
+<div class="hover-tip" id="hoverTip"></div>
 
 <script>
 (function(){
@@ -861,6 +872,42 @@
   function drawGhost(row){ if(!dragState)return; const rect=row.getBoundingClientRect(); const g=document.createElement('div'); g.className='drag-ghost'; g.innerHTML=esc(row.querySelector('.label').textContent.trim()); document.body.appendChild(g); dragState.ghost=g; g.style.left=rect.left+'px'; g.style.top=rect.top+'px'; g.style.width=rect.width+'px'; }
   function moveGhost(row,pos){ if(!dragState.ghost)return; const rect=row.getBoundingClientRect(); const gr=dragState.ghost.getBoundingClientRect(); dragState.ghost.style.top=(pos==='center'?(rect.top+rect.height/2-gr.height/2):(rect.bottom-gr.height))+'px'; }
   function clearGhost(){ if(dragState&&dragState.ghost){ dragState.ghost.remove(); dragState.ghost=null; } }
+
+  // ---------- hover tooltip ----------
+  const hoverTip = $('#hoverTip');
+  let hoverTimer = null;
+  let lastTipId = null;
+  treeEl.addEventListener('mouseover', function(e){
+    const row = e.target.closest ? e.target.closest('.node-row') : null;
+    if(!row || row.dataset.id===lastTipId) return;
+    const n = getNode(row.dataset.id);
+    if(!n) return;
+    const desc = (n.description||'').trim();
+    // show tip even without description (title only) — useful hint
+    hoverTip.innerHTML = '<div class="ht-name">'+esc(n.name)+'</div>'+
+      (desc ? '<div class="ht-desc">'+esc(desc)+'</div>' : '');
+    hoverTip.classList.add('show');
+    lastTipId = row.dataset.id;
+    positionTip(e);
+  });
+  treeEl.addEventListener('mousemove', function(e){
+    if(hoverTip.classList.contains('show')) positionTip(e);
+  });
+  treeEl.addEventListener('mouseout', function(e){
+    const row = e.target.closest ? e.target.closest('.node-row') : null;
+    if(!row || row.dataset.id!==lastTipId) return;
+    hoverTip.classList.remove('show');
+    lastTipId = null;
+  });
+  function positionTip(e){
+    const pad=14;
+    let x=e.clientX+pad, y=e.clientY+pad;
+    const tw=hoverTip.offsetWidth, th=hoverTip.offsetHeight;
+    if(x+tw>window.innerWidth) x=Math.max(4,window.innerWidth-tw-4);
+    if(y+th>window.innerHeight) y=Math.max(4,window.innerHeight-th-4);
+    hoverTip.style.left=x+'px';
+    hoverTip.style.top=y+'px';
+  }
 
   // editor toolbar
   $('#addRootBtn').addEventListener('click', addRoot);
