@@ -255,6 +255,28 @@
   }
   .trees-empty b{color:var(--text)}
 
+  .profiles-section{margin-top:40px}
+  .profiles-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+  .profile-card{
+    display:flex;flex-direction:column;align-items:flex-start;gap:10px;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:18px;cursor:pointer;transition:.18s;text-align:left;
+  }
+  .profile-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .profile-card .big-icon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:rgba(108,139,255,.15);border:1px solid var(--line)}
+  .profile-card h3{font-size:15px}
+  .profile-card p{color:var(--muted);font-size:12.5px;line-height:1.5}
+  .profile-list{list-style:none;display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  .profile-list-item{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 16px;transition:.15s}
+  .profile-list-item:hover{border-color:var(--accent)}
+  .profile-list-item .p-avatar{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;font-size:18px;color:#fff;flex:none;font-weight:700}
+  .profile-list-item .p-info{flex:1;min-width:0}
+  .profile-list-item .p-name{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .profile-list-item .p-meta{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .profile-list-item .p-actions{display:flex;gap:6px;flex:none}
+  .profile-list-item .p-actions button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--muted);cursor:pointer;font-size:14px;display:grid;place-items:center}
+  .profile-list-item .p-actions button:hover{background:var(--line);color:var(--text)}
+  .profile-list-item .p-actions button.del:hover{background:rgba(242,92,92,.18);color:#ff9b9b}
+
   /* palette (unchanged) */
   .palette-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:20px}
   .palette-preset{border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:.15s;text-align:left}
@@ -335,6 +357,18 @@
         <h3>Мои деревья</h3>
         <ul class="tree-list" id="treeList"></ul>
         <div class="trees-empty" id="treesEmpty">Пока нет деревьев. Нажмите <b>«Создать древо»</b>, чтобы начать.</div>
+      </div>
+      <div class="trees-section profiles-section">
+        <h3>Профили персонажей</h3>
+        <div class="profiles-grid">
+          <button class="profile-card create-profile" id="createProfileBtn">
+            <span class="big-icon">👤</span>
+            <h3>Создать профиль</h3>
+            <p>Добавьте профиль персонажа. Детали можно заполнить позже.</p>
+          </button>
+        </div>
+        <ul class="profile-list" id="profileList"></ul>
+        <div class="trees-empty" id="profilesEmpty" style="margin-top:12px">Профилей пока нет. Нажмите <b>«Создать профиль»</b>.</div>
       </div>
     </div>
   </div>
@@ -577,6 +611,7 @@
     $('#toolbarHome').style.display='flex';
     $('#pageTitle').textContent = 'Древо навыков';
     renderTreeList();
+    renderProfileList();
   }
   function showEditor(treeId){
     const t = trees.find(x=>x.id===treeId);
@@ -646,6 +681,77 @@
     }
     const item = e.target.closest('[data-open]');
     if(item){ showEditor(item.dataset.tid); }
+  });
+
+  // ---------- profiles ----------
+  const PROFILES_KEY='drevo-profiles-v1';
+  let profiles = loadProfiles();
+
+  function loadProfiles(){
+    try{
+      const raw=localStorage.getItem(PROFILES_KEY);
+      if(raw){ const p=JSON.parse(raw); if(Array.isArray(p)) return p; }
+    }catch(e){}
+    return [];
+  }
+  function saveProfiles(){
+    try{ localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles)); }catch(e){}
+  }
+  function profileUid(){ return 'p'+(Date.now().toString(36))+Math.random().toString(36).slice(2,7); }
+
+  function renderProfileList(){
+    const list=$('#profileList'); const empty=$('#profilesEmpty');
+    if(!profiles||profiles.length===0){ list.innerHTML=''; empty.style.display='block'; return; }
+    empty.style.display='none';
+    list.innerHTML = profiles.map(p=>{
+      const created = p.createdAt ? new Date(p.createdAt).toLocaleDateString('ru-RU') : '';
+      return '<li class="profile-list-item" data-pid="'+p.id+'">'+
+        '<span class="p-avatar">'+esc((p.name||'?').charAt(0).toUpperCase())+'</span>'+
+        '<div class="p-info"><div class="p-name">'+esc(p.name)+(p.cls?' <span style="color:var(--muted);font-size:12px">· '+esc(p.cls)+'</span>':'')+'</div>'+
+        '<div class="p-meta">'+(created?'Создан: '+created:'Пустой профиль')+'</div></div>'+
+        '<div class="p-actions">'+
+          '<button data-prename="'+p.id+'" title="Переименовать">✎</button>'+
+          '<button data-pdel="'+p.id+'" class="del" title="Удалить">🗑</button>'+
+        '</div>'+
+      '</li>';
+    }).join('');
+  }
+
+  function createProfileDialog(){
+    showDialogInput('Имя персонажа','',function(val){
+      const name=(val||'Новый персонаж').trim();
+      profiles.push({id:profileUid(), name:name, cls:'', createdAt:Date.now()});
+      saveProfiles();
+      renderProfileList();
+      toast('Профиль создан');
+    });
+  }
+
+  function deleteProfileConfirm(pid){
+    const p=profiles.find(x=>x.id===pid); if(!p) return;
+    showDialogConfirm('Удалить профиль','Удалить профиль «'+p.name+'»?',
+      {danger:true,confirmLabel:'Удалить'},
+      function(){
+        profiles=profiles.filter(x=>x.id!==pid);
+        saveProfiles();
+        renderProfileList();
+      });
+  }
+
+  $('#createProfileBtn').addEventListener('click', createProfileDialog);
+  $('#profileList').addEventListener('click', function(e){
+    const btn=e.target.closest('[data-prename],[data-pdel]');
+    if(!btn) return;
+    if(btn.dataset.prename){
+      const pid=btn.dataset.prename;
+      const p=profiles.find(x=>x.id===pid);
+      if(p) showDialogInput('Новое имя персонажа', p.name, function(val){
+        if(!val) return;
+        p.name=val.trim(); saveProfiles(); renderProfileList();
+      });
+    } else if(btn.dataset.pdel){
+      deleteProfileConfirm(btn.dataset.pdel);
+    }
   });
 
   function createNewTree(){
