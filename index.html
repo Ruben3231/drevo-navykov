@@ -214,6 +214,23 @@
   .desc-children .empty{color:var(--muted);font-size:13px;font-style:italic}
 
   /* homepage */
+  .portal{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 24px;text-align:center}
+  .portal .portal-logo{width:76px;height:76px;border-radius:20px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:grid;place-items:center;font-size:40px;color:#fff;margin-bottom:22px;box-shadow:0 12px 40px rgba(108,139,255,.35)}
+  .portal h2{font-size:30px;margin-bottom:10px}
+  .portal .portal-intro{color:var(--muted);font-size:15px;max-width:520px;margin:0 auto 40px;line-height:1.7}
+  .portal-actions{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:640px;width:100%}
+  .portal-card{
+    display:flex;flex-direction:column;align-items:center;gap:16px;background:var(--panel);
+    border:1px solid var(--line);border-radius:18px;padding:40px 26px;cursor:pointer;transition:.18s;text-align:center;
+  }
+  .portal-card:hover{border-color:var(--accent);transform:translateY(-4px);box-shadow:0 16px 40px rgba(0,0,0,.3)}
+  .portal-card .port-icon{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;font-size:32px;background:var(--panel-2);border:1px solid var(--line)}
+  .portal-card.char-card .port-icon{background:rgba(108,139,255,.15)}
+  .portal-card.site-card .port-icon{background:rgba(62,207,142,.15)}
+  .portal-card h3{font-size:18px}
+  .portal-card p{color:var(--muted);font-size:13.5px;line-height:1.6}
+  .portal-card .btn{margin-top:6px}
+
   .home{flex:1;overflow:auto;padding:40px 28px 60px}
   .home-inner{max-width:760px;margin:0 auto}
   .home h2{font-size:26px;margin-bottom:8px}
@@ -312,6 +329,9 @@
     .progress-wrap{display:none}
     .home{padding:24px 16px}
     .home-actions{grid-template-columns:1fr}
+    .portal-actions{grid-template-columns:1fr}
+    .portal h2{font-size:24px}
+    .portal-card{padding:28px 18px}
     .tree-list-item{flex-wrap:wrap}
   }
 </style>
@@ -335,9 +355,49 @@
 </header>
 
 <div class="main">
+  <div id="portalView" class="portal">
+    <div class="portal-logo">◈</div>
+    <h2>Добро пожаловать</h2>
+    <p class="portal-intro">Выберите раздел: управляйте профилями персонажей или работайте с деревьями навыков.</p>
+    <div class="portal-actions">
+      <button class="portal-card char-card" id="portalProfilesBtn">
+        <span class="port-icon">👤</span>
+        <h3>Профили персонажей</h3>
+        <p>Создавайте и редактируйте профили персонажей.</p>
+        <span class="btn primary">Открыть</span>
+      </button>
+      <button class="portal-card site-card" id="portalTreeBtn">
+        <span class="port-icon">◈</span>
+        <h3>Древо навыков</h3>
+        <p>Работайте с деревьями навыков, прогрессом и статусами.</p>
+        <span class="btn primary">Открыть</span>
+      </button>
+    </div>
+  </div>
+  <div id="profilesView" class="home" style="display:none">
+    <div class="home-inner">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+        <button class="btn" id="backFromProfiles" title="Назад">← Назад</button>
+        <h2 style="margin:0">Профили персонажей</h2>
+      </div>
+      <p class="intro">Создавайте и управляйте профилями персонажей.</p>
+      <div class="profiles-grid">
+        <button class="profile-card create-profile" id="createProfileBtn">
+          <span class="big-icon">👤</span>
+          <h3>Создать профиль</h3>
+          <p>Добавьте профиль персонажа. Детали можно заполнить позже.</p>
+        </button>
+      </div>
+      <ul class="profile-list" id="profileList"></ul>
+      <div class="trees-empty" id="profilesEmpty" style="margin-top:12px">Профилей пока нет. Нажмите <b>«Создать профиль»</b>.</div>
+    </div>
+  </div>
   <div id="homeView" class="home" style="display:none">
     <div class="home-inner">
-      <h2>Древо навыков</h2>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+        <button class="btn" id="backFromTrees" title="Назад">← Назад</button>
+        <h2 style="margin:0">Древо навыков</h2>
+      </div>
       <p class="intro">Создавайте деревья навыков, следите за прогрессом и редактируйте структуру. Каждое древо хранится отдельно.</p>
       <div class="home-actions">
         <button class="home-card create-card" id="createTreeCard">
@@ -357,18 +417,6 @@
         <h3>Мои деревья</h3>
         <ul class="tree-list" id="treeList"></ul>
         <div class="trees-empty" id="treesEmpty">Пока нет деревьев. Нажмите <b>«Создать древо»</b>, чтобы начать.</div>
-      </div>
-      <div class="trees-section profiles-section">
-        <h3>Профили персонажей</h3>
-        <div class="profiles-grid">
-          <button class="profile-card create-profile" id="createProfileBtn">
-            <span class="big-icon">👤</span>
-            <h3>Создать профиль</h3>
-            <p>Добавьте профиль персонажа. Детали можно заполнить позже.</p>
-          </button>
-        </div>
-        <ul class="profile-list" id="profileList"></ul>
-        <div class="trees-empty" id="profilesEmpty" style="margin-top:12px">Профилей пока нет. Нажмите <b>«Создать профиль»</b>.</div>
       </div>
     </div>
   </div>
@@ -604,14 +652,34 @@
   let dragState = null;
 
   // ================= VIEW ROUTER =================
+  function showPortal(){
+    $('#portalView').style.display='flex';
+    $('#profilesView').style.display='none';
+    $('#homeView').style.display='none';
+    $('#treeView').style.display='none';
+    $('#toolbarEditor').style.display='none';
+    $('#toolbarHome').style.display='flex';
+    $('#pageTitle').textContent = 'Добро пожаловать';
+  }
+  function showProfiles(){
+    $('#portalView').style.display='none';
+    $('#profilesView').style.display='block';
+    $('#homeView').style.display='none';
+    $('#treeView').style.display='none';
+    $('#toolbarEditor').style.display='none';
+    $('#toolbarHome').style.display='flex';
+    $('#pageTitle').textContent = 'Профили персонажей';
+    renderProfileList();
+  }
   function showHome(){
+    $('#portalView').style.display='none';
+    $('#profilesView').style.display='none';
     $('#homeView').style.display='block';
     $('#treeView').style.display='none';
     $('#toolbarEditor').style.display='none';
     $('#toolbarHome').style.display='flex';
     $('#pageTitle').textContent = 'Древо навыков';
     renderTreeList();
-    renderProfileList();
   }
   function showEditor(treeId){
     const t = trees.find(x=>x.id===treeId);
@@ -621,6 +689,8 @@
     saveCurrentTreeId();
     initIdsForTree();
     uiState.selected=null; uiState.editing=null;
+    $('#portalView').style.display='none';
+    $('#profilesView').style.display='none';
     $('#homeView').style.display='none';
     $('#treeView').style.display='block';
     $('#toolbarHome').style.display='none';
@@ -665,7 +735,11 @@
   }
 
   // home events
-  $('#logoBtn').addEventListener('click', showHome);
+  $('#logoBtn').addEventListener('click', showPortal);
+  $('#portalProfilesBtn').addEventListener('click', showProfiles);
+  $('#portalTreeBtn').addEventListener('click', showHome);
+  $('#backFromProfiles').addEventListener('click', showPortal);
+  $('#backFromTrees').addEventListener('click', showPortal);
   $('#createTreeCard').addEventListener('click', createNewTree);
   $('#settingsCard').addEventListener('click', function(){ showPaletteDialog(); });
   $('#paletteBtnHome').addEventListener('click', function(){ showPaletteDialog(); });
@@ -1341,13 +1415,8 @@
   // ================= init =================
   applyPalette(getPalette());
 
-  // If there are existing trees, optionally open last one or show home.
-  const lastId = loadCurrentTreeId();
-  if(lastId && trees.some(t=>t.id===lastId)){
-    showEditor(lastId);
-  } else {
-    showHome();
-  }
+  // Портал — главная страница приложения.
+  showPortal();
 })();
 </script>
 </body>
