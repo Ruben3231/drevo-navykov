@@ -137,6 +137,12 @@
   .status-dot.s2{background:var(--ok)}
   .status-dot:hover{transform:scale(1.25)}
 
+  .status-choices{display:flex;flex-direction:column;gap:8px;margin:8px 0 4px}
+  .status-choice{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;cursor:pointer;background:var(--panel-2);border:1px solid var(--line);color:var(--text);font-size:14px;transition:.15s;text-align:left;font-family:inherit}
+  .status-choice:hover{border-color:var(--accent)}
+  .status-choice.active{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+  .status-choice-dot{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(255,255,255,.15)}
+
   .children{padding-left:40px;position:relative}
   .children::before{content:"";position:absolute;left:20px;top:0;bottom:6px;width:2px;background:var(--line)}
   .children .node::before{content:"";position:absolute;left:-20px;top:19px;width:20px;height:2px;background:var(--line)}
@@ -264,6 +270,14 @@
   .palette-picker-row input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);cursor:pointer;padding:2px}
   .palette-picker-row .hex{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--muted);min-width:72px}
   .palette-note{font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+  .palette-status-title{font-size:12px;color:var(--muted);font-weight:600;margin:2px 0 10px;display:flex;align-items:center;justify-content:space-between}
+  .palette-status-row{display:flex;align-items:center;gap:12px;padding:8px 2px;border-top:1px solid var(--line)}
+  .palette-status-row .st-name{flex:1;font-size:13.5px;color:var(--text)}
+  .palette-status-row input[type=color]{width:40px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);cursor:pointer;padding:2px}
+  .palette-status-row .st-preview{width:18px;height:18px;border-radius:50%;border:1px solid rgba(255,255,255,.15);flex:none}
+  .palette-status-row button.del-st{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer;font-size:13px}
+  .palette-status-row button.del-st:hover{background:rgba(242,92,92,.18);color:#ff9b9b}
+  .btn.add-status{margin-top:4px;border-style:dashed}
 
   @media (max-width:700px){
     header{flex-direction:column;align-items:stretch;gap:10px}
@@ -383,7 +397,55 @@
     ]}
   ];
 
-  const STATUS_LABEL = {0:"Не начато", 1:"В процессе", 2:"Освоено"};
+  const STATUS_KEY='drevo-statuses-v1';
+  const DEFAULT_STATUSES = [
+    {id:0, name:'Не начато', color:'--muted'},
+    {id:1, name:'В процессе', color:'--warn'},
+    {id:2, name:'Освоено', color:'--ok'}
+  ];
+  let statusDefs = loadStatuses();     // array of {id,name,color} where color is css var name or hex
+  let statusIdCounter = 3;
+
+  function loadStatuses(){
+    try{
+      const raw=localStorage.getItem(STATUS_KEY);
+      if(raw){ const p=JSON.parse(raw); if(Array.isArray(p)&&p.length>0) return p; }
+    }catch(e){}
+    const d=JSON.parse(JSON.stringify(DEFAULT_STATUSES));
+    return d;
+  }
+  function saveStatuses(){
+    try{ localStorage.setItem(STATUS_KEY, JSON.stringify(statusDefs)); }catch(e){}
+  }
+  function statusColor(sid){
+    const s=statusDefs.find(x=>String(x.id)===String(sid));
+    if(!s) return 'var(--muted)';
+    // color может быть css-переменной (--warn) или hex
+    if(String(s.color).startsWith('--')) return 'var('+s.color+')';
+    return s.color || 'var(--muted)';
+  }
+  function statusName(sid){
+    const s=statusDefs.find(x=>String(x.id)===String(sid));
+    return s? s.name : 'Не задан';
+  }
+  function resolveStatusColorValue(colorOrVar){
+    // convert css var to actual hex for color picker; else return hex
+    const m=String(colorOrVar).match(/var\((.*)\)/);
+    if(m){
+      const val=getComputedStyle(document.documentElement).getPropertyValue(m[1]).trim()||'#888';
+      return toHexSafe(val);
+    }
+    return toHexSafe(colorOrVar);
+  }
+  function toHexSafe(str){
+    const s=String(str).trim();
+    if(s[0]==='#'){ if(s.length===4)return'#'+s[1]+s[1]+s[2]+s[2]+s[3]+s[3]; return s.slice(0,7); }
+    const m=s.match(/(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+    if(m){ const to2=x=>{const h=parseInt(x,10).toString(16);return h.length===1?'0'+h:h;}; return'#'+to2(m[1])+to2(m[2])+to2(m[3]); }
+    return'#888888';
+  }
+  function nextStatusId(){ return 'st'+(statusIdCounter++); }
+
   const $ = s => document.querySelector(s);
   const treeEl = $('#tree');
 
@@ -652,7 +714,7 @@
   // ================= TREE RENDER =================
   function renderStatusDot(node){
     const eff = computeStatus(node);
-    return '<span class="status-dot s'+eff+'" data-action="cycle" data-id="'+node.id+'" title="Статус: '+STATUS_LABEL[eff]+' (клик — сменить)" style="display:none"></span>';
+    return '<span class="status-dot" data-action="setstatus" data-id="'+node.id+'" title="Статус: '+statusName(eff)+' (клик — изменить)" style="display:none;background:'+statusColor(eff)+'"></span>';
   }
   function renderProgress(node){
     return '<div class="progress-wrap" data-progwrap>'+
@@ -745,7 +807,30 @@
       {danger:true,confirmLabel:'Удалить'},
       function(){ removeNode(n); if(uiState.selected===id)uiState.selected=null; saveTrees(); render(); });
   }
-  function cycleStatus(id){ const n=getNode(id); if(!n)return; n.status=(n.status+1)%3; saveTrees(); render(); }
+  function setStatusDialog(id){
+    const n=getNode(id); if(!n)return;
+    const cur = computeStatus(n);
+    const items = statusDefs.map((s,i)=>{
+      const active = String(s.id)===String(cur);
+      return '<button class="status-choice'+(active?' active':'')+'" data-sid="'+s.id+'" style="--sc:'+statusColor(s.id)+'">'+
+        '<span class="status-choice-dot" style="background:'+statusColor(s.id)+'"></span>'+
+        '<span class="status-choice-name">'+esc(s.name)+'</span>'+
+        (active?'<span style="margin-left:auto;color:var(--ok)">✓</span>':'')+
+      '</button>';
+    }).join('');
+    const ov=document.createElement('div');
+    ov.className='modal-overlay';
+    ov.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h3>Статус: '+esc(n.name)+'</h3><div class="status-choices">'+items+'</div><div class="actions"><button class="btn" data-act="cancel">Отмена</button></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelectorAll('.status-choice').forEach(btn=>{
+      btn.addEventListener('click',function(){
+        n.status=btn.dataset.sid;
+        saveTrees(); render();
+        dismissDialog();
+      });
+    });
+    ov.querySelector('[data-act="cancel"]').addEventListener('click',dismissDialog);
+  }
   function updateProgress(id,val){ const n=getNode(id); if(!n)return; n.progress=Math.max(0,Math.min(100,+val)); if(n.progress>0&&n.status===0)n.status=1; saveTrees(); }
 
   // ================= tree events =================
@@ -760,7 +845,7 @@
       else if(act==='addchild')promptAddChild(id);
       else if(act==='rename')startRename(id);
       else if(act==='delete')deleteNodeConfirm(id);
-      else if(act==='cycle')cycleStatus(id);
+      else if(act==='setstatus')setStatusDialog(id);
       e.preventDefault(); return;
     }
     if(target && target.closest && target.closest('.progress-wrap')){ e.preventDefault(); return; }
@@ -1008,7 +1093,7 @@
     if(hasKids){
       childrenHtml='<ul>'+children.map(c=>{
         const eff=computeStatus(c);
-        const dotColor={0:'var(--muted)',1:'var(--warn)',2:'var(--ok)'}[eff]||'var(--muted)';
+        const dotColor=statusColor(eff);
         const leaf=(c.children&&c.children.length>0)?'<span class="leaf">▦</span>':'';
         const prog=(c.progress||0)+'%';
         return '<li><span class="dot-n" style="background:'+dotColor+'"></span><span style="flex:1">'+esc(c.name)+'</span><span style="font-size:12px">'+prog+'</span>'+leaf+'</li>';
@@ -1016,7 +1101,7 @@
     } else { childrenHtml='<div class="empty">Дочерних навыков нет</div>'; }
     const ov=document.createElement('div');
     ov.className='modal-overlay';
-    ov.innerHTML='<div class="modal modal-wide" role="dialog" aria-modal="true"><h3>'+esc(n.name)+'<span class="sub">'+(isRoot?'Корневая ветка':'Ветка')+'</span></h3><div class="desc-meta">Статус: <span style="color:'+({0:'var(--muted)',1:'var(--warn)',2:'var(--ok)'}[computeStatus(n)]||'var(--muted)')+'">'+STATUS_LABEL[computeStatus(n)]+'</span> · Прогресс: '+((n.progress)||0)+'%</div><label for="desc-input-'+nodeId+'">Описание</label><textarea id="desc-input-'+nodeId+'" data-role="desc" placeholder="Введите описание этой ветки…">'+esc(n.description||'')+'</textarea><div class="desc-children"><h4>Дочерние навыки ('+children.length+')</h4>'+childrenHtml+'</div><div class="actions"><button class="btn" data-act="cancel">Закрыть</button><button class="btn primary" data-act="save-desc">Сохранить</button></div></div>';
+    ov.innerHTML='<div class="modal modal-wide" role="dialog" aria-modal="true"><h3>'+esc(n.name)+'<span class="sub">'+(isRoot?'Корневая ветка':'Ветка')+'</span></h3><div class="desc-meta">Статус: <span style="color:'+statusColor(computeStatus(n))+'">'+statusName(computeStatus(n))+'</span> · Прогресс: '+((n.progress)||0)+'%</div><label for="desc-input-'+nodeId+'">Описание</label><textarea id="desc-input-'+nodeId+'" data-role="desc" placeholder="Введите описание этой ветки…">'+esc(n.description||'')+'</textarea><div class="desc-children"><h4>Дочерние навыки ('+children.length+')</h4>'+childrenHtml+'</div><div class="actions"><button class="btn" data-act="cancel">Закрыть</button><button class="btn primary" data-act="save-desc">Сохранить</button></div></div>';
     document.body.appendChild(ov);
     const ta=ov.querySelector('[data-role="desc"]');
     ov.querySelector('[data-act="cancel"]').addEventListener('click',dismissDialog);
@@ -1048,7 +1133,7 @@
     const presetsHtml=PALETTES.map(pt=>{ const sw=pt.swatches.map(c=>'<span class="swatch" style="background:'+c+'"></span>').join(''); return '<button class="palette-preset'+(pt.id===current.id?' active':'')+'" data-preset="'+pt.id+'"><span class="swatches">'+sw+'</span><span class="pname">'+esc(pt.name)+'</span></button>'; }).join('');
     const ov=document.createElement('div');
     ov.className='modal-overlay';
-    ov.innerHTML='<div class="modal modal-wide" role="dialog" aria-modal="true"><h3>Палитра</h3><p class="palette-note">Выберите готовую тему или настройте три цвета отдельно: фон, акцент значков и цвет надписей.</p><div class="palette-presets">'+presetsHtml+'</div><div class="palette-pickers"><div class="palette-picker-row"><label>Фон</label><input type="color" data-var="bg" value="'+toHex(current.vars.bg)+'"><span class="preview" data-preview="bg"></span><span class="hex" data-hex="bg"></span></div><div class="palette-picker-row"><label>Значки</label><input type="color" data-var="accent" value="'+toHex(current.vars.accent)+'"><span class="preview" data-preview="accent"></span><span class="hex" data-hex="accent"></span></div><div class="palette-picker-row"><label>Надписи</label><input type="color" data-var="text" value="'+toHex(current.vars.text)+'"><span class="preview" data-preview="text"></span><span class="hex" data-hex="text"></span></div></div><div class="actions"><button class="btn" data-act="cancel">Закрыть</button><button class="btn primary" data-act="ok">Применить</button></div></div>';
+    ov.innerHTML='<div class="modal modal-wide" role="dialog" aria-modal="true"><h3>Палитра</h3><p class="palette-note">Выберите готовую тему или настройте фон, значки и надписи. Ниже — настройка статусов.</p><div class="palette-presets">'+presetsHtml+'</div><div class="palette-pickers"><div class="palette-picker-row"><label>Фон</label><input type="color" data-var="bg" value="'+toHex(current.vars.bg)+'"><span class="preview" data-preview="bg"></span><span class="hex" data-hex="bg"></span></div><div class="palette-picker-row"><label>Значки</label><input type="color" data-var="accent" value="'+toHex(current.vars.accent)+'"><span class="preview" data-preview="accent"></span><span class="hex" data-hex="accent"></span></div><div class="palette-picker-row"><label>Надписи</label><input type="color" data-var="text" value="'+toHex(current.vars.text)+'"><span class="preview" data-preview="text"></span><span class="hex" data-hex="text"></span></div></div><div class="palette-status-title"><span>Статусы</span></div><div id="palette-statuses"></div><button class="btn add-status" id="addStatusBtn">+ Добавить статус</button><div class="actions"><button class="btn" data-act="cancel">Закрыть</button><button class="btn primary" data-act="ok">Применить</button></div></div>';
     document.body.appendChild(ov);
     const custom=JSON.parse(JSON.stringify(current.vars));
     function setHexDisplay(v){ const input=ov.querySelector('[data-var="'+v+'"]'); const prev=ov.querySelector('[data-preview="'+v+'"]'); const hex=ov.querySelector('[data-hex="'+v+'"]'); if(prev)prev.style.background=input.value; if(hex)hex.textContent=input.value.toUpperCase(); }
@@ -1071,10 +1156,72 @@
         ov.querySelectorAll('[data-preset]').forEach(b=>b.classList.remove('active'));
       });
     });
+    // ---- statuses in palette ----
+    const stContainer = ov.querySelector('#palette-statuses');
+    function renderStatusesPalette(){
+      stContainer.innerHTML = statusDefs.map(s=>{
+        return '<div class="palette-status-row" data-sid="'+s.id+'">'+
+          '<span class="st-name">'+esc(s.name)+'</span>'+
+          '<span class="st-preview" data-st-preview style="background:'+statusColor(s.id)+'"></span>'+
+          '<input type="color" data-st-color value="'+resolveStatusColorValue(s.color)+'">'+
+          '<button class="del-st" data-st-del title="Удалить статус">✕</button>'+
+        '</div>';
+      }).join('');
+      stContainer.querySelectorAll('[data-st-color]').forEach(input=>{
+        input.addEventListener('input', function(){
+          const row=input.closest('[data-sid]');
+          const s=statusDefs.find(x=>String(x.id)===String(row.dataset.sid));
+          if(!s)return;
+          s.color=input.value; // hex
+          const prev=row.querySelector('[data-st-preview]');
+          if(prev)prev.style.background=input.value;
+          saveStatuses();
+        });
+      });
+      stContainer.querySelectorAll('[data-st-del]').forEach(btn=>{
+        btn.addEventListener('click', function(){
+          const row=btn.closest('[data-sid]');
+          const sid=row.dataset.sid;
+          if(statusDefs.length<=1){ toast('Нельзя удалить последний статус',true); return; }
+          statusDefs=statusDefs.filter(x=>String(x.id)!==String(sid));
+          saveStatuses();
+          renderStatusesPalette();
+        });
+      });
+    }
+    renderStatusesPalette();
+    ov.querySelector('#addStatusBtn').addEventListener('click', function(){
+      // ask name
+      ov.style.display='none';
+      showDialogInput('Название нового статуса','',function(name){
+        ov.style.display='';
+        const nm=(name||'Новый статус').trim();
+        if(!nm){ showPaletteDialog(); return; }
+        tempNewStatusName = nm;
+        showTempColorDialog(ov);
+      });
+    });
+    let tempNewStatusName='';
+    function showTempColorDialog(ov){
+      const co=document.createElement('div'); co.className='modal-overlay';
+      co.innerHTML='<div class="modal"><h3>Цвет статуса «'+esc(tempNewStatusName)+'»</h3><div class="field"><input type="color" id="st-new-color" value="#6c8bff" style="width:100%;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)"></div><div class="actions"><button class="btn" data-act="cancel">Отмена</button><button class="btn primary" data-act="ok">Создать</button></div></div>';
+      document.body.appendChild(co);
+      co.querySelector('[data-act="cancel"]').addEventListener('click',function(){ co.remove(); });
+      co.querySelector('[data-act="ok"]').addEventListener('click',function(){
+        const col=co.querySelector('#st-new-color').value;
+        statusDefs.push({id:nextStatusId(), name:tempNewStatusName, color:col});
+        saveStatuses();
+        co.remove();
+        renderStatusesPalette();
+      });
+    }
+
     ov.querySelector('[data-act="cancel"]').addEventListener('click',function(){ applyPalette(current); dismissDialog(); });
     ov.querySelector('[data-act="ok"]').addEventListener('click',function(){
+      saveStatuses();
       const full={id:'custom',name:'Своя палитра',swatches:[custom.bg,custom.accent,custom.text],vars:Object.assign({},current.vars,{bg:custom.bg,accent:custom.accent,text:custom.text})};
       applyPalette(full); dismissDialog(); toast('Палитра применена');
+      render();
     });
   }
   function toHex(str){
