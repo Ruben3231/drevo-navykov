@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Древо навыков</title>
+<style>
+  :root{
+    --bg:#0f1420;
+    --panel:#171e30;
+    --panel-2:#1e2740;
+    --line:#2b3554;
+    --text:#e8ecf5;
+    --muted:#93a0bf;
+    --accent:#6c8bff;
+    --accent-2:#8a5bff;
+    --ok:#3ecf8e;
+    --warn:#f2b544;
+    --danger:#f25c5c;
+    --bg-hero:#1a2340;
+    --header-bg:rgba(15,20,32,.7);
+    --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:radial-gradient(1200px 700px at 15% -10%, var(--bg-hero) 0%, var(--bg) 55%);
+    color:var(--text);
+    line-height:1.45;
+  }
+  body,html{overflow:hidden}
+
+  header{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:14px 20px;border-bottom:1px solid var(--line);
+    background:var(--header-bg);backdrop-filter:blur(6px);position:relative;z-index:30;
+  }
+  header h1{font-size:18px;font-weight:700;letter-spacing:.3px;display:flex;align-items:center;gap:10px}
+  header h1 .crumb{font-weight:500;color:var(--muted);font-size:15px;cursor:pointer;transition:.15s}
+  header h1 .crumb:hover{color:var(--accent)}
+  .logo{
+    width:30px;height:30px;border-radius:8px;flex:none;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    display:grid;place-items:center;color:#fff;font-size:16px;cursor:pointer;
+  }
+  .toolbar{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .search{
+    display:flex;align-items:center;gap:8px;background:var(--panel-2);
+    border:1px solid var(--line);border-radius:9px;padding:7px 12px;min-width:220px;
+  }
+  .search input{background:none;border:none;color:var(--text);outline:none;font-size:14px;width:100%}
+  .search span{color:var(--muted)}
+  button.btn{
+    border:1px solid var(--line);background:var(--panel-2);color:var(--text);
+    padding:8px 13px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer;
+    display:inline-flex;align-items:center;gap:7px;transition:.15s;
+    height:36px;white-space:nowrap;
+  }
+  button.btn:hover{background:var(--line);border-color:#3a4a7c}
+  button.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-2));border-color:transparent;color:#fff}
+  button.btn.primary:hover{filter:brightness(1.08)}
+  button.btn.danger{color:#ff9b9b}
+  button.btn.danger:hover{background:rgba(242,92,92,.15);border-color:rgba(242,92,92,.4)}
+  button:disabled{opacity:.5;cursor:not-allowed;pointer-events:none}
+  .hint-count{margin-left:auto;font-size:12px;color:var(--muted);padding:0 4px}
+
+  .main{display:flex;height:calc(100% - 65px)}
+  .tree-area{flex:1;overflow:auto;padding:28px 32px 60px}
+  .tree{max-width:1100px;margin:0 auto}
+
+  .node{position:relative}
+  .node-row{
+    display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:9px;
+    min-height:34px;cursor:pointer;border:1px solid transparent;position:relative;
+  }
+  .node-row:hover{background:rgba(108,139,255,.08)}
+  .node-row.selected{background:rgba(108,139,255,.14);border-color:rgba(108,139,255,.35)}
+  .node-row.dragover{border-color:var(--accent);box-shadow:0 0 0 2px rgba(108,139,255,.3)}
+  .node-row.sibling-dr-target::after{content:"";position:absolute;left:30px;right:6px;height:2px;background:var(--accent);bottom:-4px}
+
+  .caret{
+    width:18px;height:18px;flex:none;display:grid;place-items:center;color:var(--muted);
+    background:none;border:none;cursor:pointer;font-size:12px;border-radius:4px;
+    visibility:hidden;
+  }
+  .node.has-children .caret{visibility:visible}
+  .caret:hover{color:var(--accent);background:rgba(108,139,255,.12)}
+  .caret.open{transform:rotate(90deg)}
+
+  .icon{
+    width:26px;height:26px;border-radius:7px;flex:none;display:grid;place-items:center;font-size:14px;
+    background:var(--panel-2);border:1px solid var(--line);color:var(--accent);
+  }
+  .node-row.leaf-node .icon{border-radius:50%}
+
+  .label{
+    flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 0;
+  }
+  .node-row .label.editing{flex:0 1 auto;min-width:0}
+  .label mark{background:rgba(242,181,68,.35);color:#ffe6a8;border-radius:3px;padding:0 1px}
+
+  .controls{display:none;gap:4px;flex:none}
+  .node-row:hover .controls{display:flex}
+  .controls button{
+    width:26px;height:26px;border-radius:6px;border:none;background:none;color:var(--muted);
+    cursor:pointer;font-size:14px;display:grid;place-items:center;
+  }
+  .controls button:hover{background:var(--line);color:var(--text)}
+  .controls button.del:hover{background:rgba(242,92,92,.18);color:#ff9b9b}
+
+  .progress-wrap{flex:none;display:flex;align-items:center;gap:8px}
+  .progress-bar{width:74px;height:7px;background:var(--panel-2);border-radius:6px;overflow:hidden}
+  .progress-fill{height:100%;border-radius:6px;transition:width .2s;background:linear-gradient(90deg,var(--accent),var(--accent-2));width:0%}
+  .progress-val{font-size:11px;color:var(--muted);width:32px;text-align:right}
+
+  input.rename-input{
+    background:var(--panel);border:1px solid var(--accent);color:var(--text);
+    font-size:14px;border-radius:6px;padding:4px 8px;width:100%;outline:none;font-family:inherit;
+  }
+  input[type=range].prog-slider{width:100%;accent-color:var(--accent)}
+
+  .status-dot{width:9px;height:9px;border-radius:50%;flex:none;cursor:pointer;border:1px solid transparent}
+  .status-dot.s0{background:var(--muted)}
+  .status-dot.s1{background:var(--warn)}
+  .status-dot.s2{background:var(--ok)}
+  .status-dot:hover{transform:scale(1.25)}
+
+  .children{padding-left:40px;position:relative}
+  .children::before{content:"";position:absolute;left:20px;top:0;bottom:6px;width:2px;background:var(--line)}
+  .children .node::before{content:"";position:absolute;left:-20px;top:19px;width:20px;height:2px;background:var(--line)}
+  .children.collapsed{display:none}
+
+  .node.drag-source{opacity:.35}
+
+  #emptyState{
+    display:none;text-align:center;padding:70px 20px;color:var(--muted);
+  }
+  #emptyState button{margin-top:18px}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(80px);
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    padding:11px 18px;border-radius:10px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.4);
+    opacity:0;transition:.25s;z-index:110;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.error{border-color:rgba(242,92,92,.5);color:#ffb3b3}
+
+  .drag-ghost{
+    position:fixed;pointer-events:none;z-index:200;background:var(--panel-2);
+    border:1px solid var(--accent);border-radius:8px;padding:7px 12px;font-size:13px;
+    box-shadow:0 8px 24px rgba(0,0,0,.45);opacity:.9;
+  }
+
+  .context-menu{
+    position:fixed;z-index:300;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:10px;box-shadow:0 14px 40px rgba(0,0,0,.5);padding:6px;min-width:190px;
+  }
+  .context-menu button{
+    display:flex;align-items:center;gap:10px;width:100%;text-align:left;
+    background:none;border:none;color:var(--text);padding:9px 12px;border-radius:7px;cursor:pointer;font-size:13px;
+  }
+  .context-menu button:hover{background:var(--line)}
+  .context-menu button.danger{color:#ff9b9b}
+  .context-menu button.danger:hover{background:rgba(242,92,92,.15)}
+  .context-menu .sep{height:1px;background:var(--line);margin:5px 4px}
+
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(8,11,20,.6);z-index:400;
+    display:flex;align-items:center;justify-content:center;backdrop-filter:blur(3px);
+    padding:16px;
+  }
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;width:90%;max-width:420px}
+  .modal.modal-wide{max-width:560px;max-height:86vh;overflow-y:auto}
+  .modal h3{font-size:16px;margin-bottom:6px}
+  .modal h3 .sub{display:block;font-size:12px;color:var(--muted);font-weight:500;margin-top:2px;font-family:inherit}
+  .modal p{color:var(--muted);font-size:13px;margin-bottom:16px}
+  .modal label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;font-weight:600}
+  .modal input[type=text],.modal textarea{
+    width:100%;background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    border-radius:8px;padding:10px 12px;font-size:14px;outline:none;font-family:inherit;
+  }
+  .modal input:focus,.modal textarea:focus{border-color:var(--accent)}
+  .modal textarea{min-height:180px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+  .modal .actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+  .desc-meta{font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.5}
+  .desc-children{margin:16px 0 4px}
+  .desc-children h4{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px;text-transform:none}
+  .desc-children ul{list-style:none;display:flex;flex-direction:column;gap:6px}
+  .desc-children li{
+    display:flex;align-items:center;gap:8px;background:var(--panel-2);border:1px solid var(--line);
+    border-radius:8px;padding:7px 10px;font-size:13px;color:var(--muted);
+  }
+  .desc-children li .dot-n{width:8px;height:8px;border-radius:50%;flex:none}
+  .desc-children li .leaf{font-size:12px;flex:none}
+  .desc-children .empty{color:var(--muted);font-size:13px;font-style:italic}
+
+  /* homepage */
+  .home{flex:1;overflow:auto;padding:40px 28px 60px}
+  .home-inner{max-width:760px;margin:0 auto}
+  .home h2{font-size:26px;margin-bottom:8px}
+  .home .intro{color:var(--muted);font-size:15px;margin-bottom:30px;line-height:1.6}
+  .home-actions{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:38px}
+  .home-card{
+    display:flex;flex-direction:column;align-items:flex-start;gap:12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;cursor:pointer;
+    transition:.18s;text-align:left;
+  }
+  .home-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .home-card .big-icon{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-size:24px;background:var(--panel-2);border:1px solid var(--line)}
+  .home-card.create-card .big-icon{background:rgba(108,139,255,.15)}
+  .home-card.settings-card .big-icon{background:rgba(242,181,68,.15)}
+  .home-card h3{font-size:16px}
+  .home-card p{color:var(--muted);font-size:13px;line-height:1.5}
+  .home-card .btn{margin-top:6px}
+
+  .trees-section h3{font-size:14px;color:var(--muted);margin-bottom:14px;font-weight:600}
+  .tree-list{list-style:none;display:flex;flex-direction:column;gap:10px}
+  .tree-list-item{
+    display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);
+    border-radius:12px;padding:14px 16px;cursor:pointer;transition:.15s;
+  }
+  .tree-list-item:hover{border-color:var(--accent)}
+  .tree-list-item .t-icon{width:38px;height:38px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line);display:grid;place-items:center;font-size:18px;flex:none;color:var(--accent)}
+  .tree-list-item .t-info{flex:1;min-width:0}
+  .tree-list-item .t-name{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tree-list-item .t-meta{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .tree-list-item .t-actions{display:flex;gap:6px;flex:none}
+  .tree-list-item .t-actions button{
+    width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);
+    color:var(--muted);cursor:pointer;font-size:14px;display:grid;place-items:center;
+  }
+  .tree-list-item .t-actions button:hover{background:var(--line);color:var(--text)}
+  .tree-list-item .t-actions button.del:hover{background:rgba(242,92,92,.18);color:#ff9b9b}
+  .trees-empty{
+    text-align:center;padding:34px;color:var(--muted);border:1px dashed var(--line);border-radius:12px;font-size:14px;
+  }
+  .trees-empty b{color:var(--text)}
+
+  /* palette (unchanged) */
+  .palette-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:20px}
+  .palette-preset{border:1px solid var(--line);background:var(--panel-2);border-radius:10px;padding:10px;cursor:pointer;display:flex;flex-direction:column;gap:8px;transition:.15s;text-align:left}
+  .palette-preset:hover{border-color:var(--accent)}
+  .palette-preset.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(108,139,255,.25)}
+  .palette-preset .swatches{display:flex;gap:4px;height:18px}
+  .palette-preset .swatch{flex:1;border-radius:4px;border:1px solid rgba(255,255,255,.15)}
+  .palette-preset .pname{font-size:12.5px;font-weight:600;color:var(--text)}
+  .palette-pickers{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line);padding-top:18px}
+  .palette-picker-row{display:flex;align-items:center;gap:12px}
+  .palette-picker-row label{flex:0 0 110px;margin:0;font-size:13px;color:var(--text);font-weight:600}
+  .palette-picker-row .preview{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);flex:none;background:var(--bg)}
+  .palette-picker-row input[type=color]{width:44px;height:36px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2);cursor:pointer;padding:2px}
+  .palette-picker-row .hex{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;color:var(--muted);min-width:72px}
+  .palette-note{font-size:12.5px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+
+  @media (max-width:700px){
+    header{flex-direction:column;align-items:stretch;gap:10px}
+    .toolbar{margin-left:0}
+    .search{min-width:0;flex:1}
+    .tree-area{padding:16px}
+    .children{padding-left:26px}
+    .children::before{left:14px}
+    .children .node::before{left:-12px;width:12px}
+    .progress-wrap{display:none}
+    .home{padding:24px 16px}
+    .home-actions{grid-template-columns:1fr}
+    .tree-list-item{flex-wrap:wrap}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" id="logoBtn" title="На главную">◈</div>
+  <h1><span id="pageTitle">Древо навыков</span></h1>
+  <div class="toolbar" id="toolbarEditor" style="display:none">
+    <div class="search"><span>⌕</span><input id="searchInput" type="text" placeholder="Поиск по навыкам…" autocomplete="off"></div>
+    <button class="btn" id="addRootBtn">+ Корень</button>
+    <button class="btn" id="exportBtn" title="Скачать JSON-файл">Экспорт</button>
+    <button class="btn" id="importBtn" title="Загрузить JSON-файл">Импорт</button>
+    <button class="btn" id="paletteBtn" title="Настроить цвета">🎨 Палитра</button>
+    <button class="btn danger" id="resetBtn">Сброс</button>
+    <span class="hint-count" id="nodeCount"></span>
+  </div>
+  <div class="toolbar" id="toolbarHome" style="display:none">
+    <button class="btn" id="paletteBtnHome" title="Настроить цвета">🎨 Настройки</button>
+  </div>
+</header>
+
+<div class="main">
+  <div id="homeView" class="home" style="display:none">
+    <div class="home-inner">
+      <h2>Древо навыков</h2>
+      <p class="intro">Создавайте деревья навыков, следите за прогрессом и редактируйте структуру. Каждое древо хранится отдельно.</p>
+      <div class="home-actions">
+        <button class="home-card create-card" id="createTreeCard">
+          <span class="big-icon">+</span>
+          <h3>Создать древо</h3>
+          <p>Начните новое древо навыков с чистого листа или на основе примера.</p>
+          <span class="btn primary">Создать</span>
+        </button>
+        <button class="home-card settings-card" id="settingsCard">
+          <span class="big-icon">🎨</span>
+          <h3>Настройки</h3>
+          <p>Измените цветовую палитру приложения: фон, значки и надписи.</p>
+          <span class="btn">Настройки</span>
+        </button>
+      </div>
+      <div class="trees-section">
+        <h3>Мои деревья</h3>
+        <ul class="tree-list" id="treeList"></ul>
+        <div class="trees-empty" id="treesEmpty">Пока нет деревьев. Нажмите <b>«Создать древо»</b>, чтобы начать.</div>
+      </div>
+    </div>
+  </div>
+  <div id="treeView" class="tree-area" style="display:none">
+    <div class="tree" id="tree"></div>
+    <div id="emptyState">
+      <h2 style="font-size:18px;margin-bottom:8px">Дерево пока пустое</h2>
+      <p style="color:var(--muted);font-size:14px">Добавьте первый навык или импортируйте готовую структуру</p>
+      <button class="btn primary" id="emptyAddBtn">+ Добавить корневой навык</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".json,application/json" style="display:none">
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  // ================= DATA MODEL: multiple trees =================
+  // Storage layout:
+  //  'drevo-trees-v1' -> array of { id, name, data: [...roots...] }
+  //  'drevo-current-tree-v1' -> id of last opened tree
+  // Legacy: 'drevo-navikov-v1' -> old single-tree array. Migrated on first load.
+
+  const TREES_KEY = 'drevo-trees-v1';
+  const CURRENT_KEY = 'drevo-current-tree-v1';
+  const DEFAULT_TREE_DATA = [
+    {
+      name:"Программирование", status:0, progress:0, open:true, expanded:true,
+      description:"Раздел про разработку ПО: языки, инструменты и технологии программирования.",
+      children:[
+        {name:"Python", status:1, progress:40, open:true, expanded:true, description:"Универсальный язык программирования — от скриптов до машинного обучения.", children:[
+          {name:"Основы синтаксиса", status:2, progress:90, open:true, description:"Переменные, типы, условия, циклы."},
+          {name:"Функции", status:1, progress:50, open:true, description:"Определение и вызов функций, аргументы."},
+          {name:"ООП", status:0, progress:0, open:true, description:"Классы, объекты, наследование."}
+        ]},
+        {name:"JavaScript", status:1, progress:35, open:true, description:"Язык для веб-разработки, работает в браузере.", children:[
+          {name:"DOM", status:1, progress:60, open:true, description:"Работа с элементами страницы."},
+          {name:"Асинхронность", status:0, progress:10, open:true, description:"Промисы, async/await."}
+        ]},
+        {name:"Git", status:0, progress:20, open:true, description:"Система контроля версий."}
+      ]
+    },
+    {
+      name:"Аналитика", status:0, progress:0, open:true, expanded:true,
+      description:"Работа с данными: базы, таблицы, построение отчётов.",
+      children:[
+        {name:"SQL", status:0, progress:10, open:true, description:"Язык запросов к базам данным."},
+        {name:"Excel", status:1, progress:55, open:true, description:"Таблицы, формулы, диаграммы."},
+        {name:"Визуализация", status:0, progress:15, open:true, description:"Графики и дашборды."}
+      ]
+    },
+    {name:"Английский язык", status:1, progress:65, open:true, expanded:true, description:"Изучение английского для работы и общения.", children:[
+      {name:"Чтение", status:2, progress:85, open:true, description:"Понимание технических текстов."},
+      {name:"Разговорная практика", status:1, progress:40, open:true, description:"Устная речь, переговоры."}
+    ]}
+  ];
+
+  const STATUS_LABEL = {0:"Не начато", 1:"В процессе", 2:"Освоено"};
+  const $ = s => document.querySelector(s);
+  const treeEl = $('#tree');
+
+  let trees = loadTrees();          // array of {id,name,data}
+  let currentTreeId = null;         // id of open tree in editor
+  let currentTree = null;           // reference to trees[n].data
+  let idCounter = 1;
+
+  // ------ trees storage ------
+  function loadTrees(){
+    try{
+      const raw = localStorage.getItem(TREES_KEY);
+      if(raw){
+        const p = JSON.parse(raw);
+        if(Array.isArray(p) && p.length>0) return p;
+      }
+      // legacy migration
+      const leg = localStorage.getItem('drevo-navikov-v1');
+      if(leg){
+        const lp = JSON.parse(leg);
+        if(Array.isArray(lp) && lp.length>0){
+          const migrated = [{ id: 't'+Math.random().toString(36).slice(2,8), name:'Моё древо', data: lp }];
+          saveTrees(migrated);
+          return migrated;
+        }
+      }
+    }catch(e){}
+    return [];
+  }
+  function saveTrees(list){
+    try{ localStorage.setItem(TREES_KEY, JSON.stringify(list||trees)); }
+    catch(e){ toast('Не удалось сохранить', true); }
+  }
+  function saveCurrentTreeId(){
+    try{ localStorage.setItem(CURRENT_KEY, currentTreeId||''); }catch(e){}
+  }
+  function loadCurrentTreeId(){
+    try{ return localStorage.getItem(CURRENT_KEY) || null; }catch(e){ return null; }
+  }
+
+  function uid(){ return 'n'+(Date.now().toString(36))+(Math.random()*1e4|0); }
+  function treeUid(){ return 't'+(Date.now().toString(36))+(Math.random()*1e6|0).toString(36); }
+
+  // ------ nodes helpers ------
+  function assignIds(node, parentId){
+    if(node.id == null) node.id = ''+(idCounter++);
+    if(parentId) node.parentId = parentId;
+    else if(!node.parentId) node.parentId = null;
+    if(node.children) node.children.forEach(child => { child.parentId = node.id; assignIds(child, node.id); });
+  }
+  function initIdsForTree(){
+    idCounter = 1;
+    if(currentTree) currentTree.forEach(root => assignIds(root, null));
+  }
+  function reindex(){
+    nodesMap.clear();
+    if(currentTree) currentTree.forEach(indexNodes);
+  }
+  const nodesMap = new Map();
+  function indexNodes(node){
+    nodesMap.set(node.id, node);
+    if(node.children) node.children.forEach(indexNodes);
+  }
+
+  function createNode(name, parent){
+    return { name: name || 'Новый навык', status:0, progress:0, open:true, expanded:true,
+             description:'', children:[], id: uid(), parentId: parent?parent.id:null };
+  }
+  function removeNode(node){
+    if(!currentTree) return;
+    const parent = node.parentId ? nodesMap.get(node.parentId) : null;
+    if(parent){
+      const i = parent.children.indexOf(node);
+      if(i>-1) parent.children.splice(i,1);
+      if(parent.children.length===0) parent.children = [];
+    } else {
+      const i = currentTree.indexOf(node);
+      if(i>-1) currentTree.splice(i,1);
+    }
+  }
+
+  function esc(s){
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+  function highlight(name){
+    const t = esc(name.trim());
+    const q = uiState.searchTerm.trim();
+    if(!q) return t;
+    const qi = q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    return t.replace(new RegExp('('+esc(qi)+')','gi'),'<mark>$1</mark>');
+  }
+
+  function matches(node, term){
+    if(!term) return false;
+    if(node.name.toLowerCase().includes(term.toLowerCase())) return true;
+    if(node.children) return node.children.some(c=>matches(c,term));
+    return false;
+  }
+  function findMatches(node, term, path, out){
+    const inSub = matches(node, term);
+    if(inSub){
+      for(const a of path) uiState.matchedPaths.add(a.id);
+      uiState.matchedPaths.add(node.id);
+      out.push({node:node, path:path});
+      if(node.children) for(const c of node.children) if(matches(c,term)) findMatches(c,term,path.concat(node),out);
+    } else if(node.children){
+      for(const c of node.children) findMatches(c,term,path.concat(node),out);
+    }
+    return out;
+  }
+
+  function computeStatus(node){
+    if(!node.children || node.children.length===0) return node.status;
+    const subs = node.children.map(computeStatus);
+    if(subs.some(s=>s===2) && subs.every(s=>s!==0)) return node.progress>0 ? 2 : node.status;
+    return node.status;
+  }
+
+  // ------ state ------
+  let uiState = { selected:null, editing:null, searchTerm:'', matchedPaths:new Set(), showProgress:true };
+  let dragState = null;
+
+  // ================= VIEW ROUTER =================
+  function showHome(){
+    $('#homeView').style.display='block';
+    $('#treeView').style.display='none';
+    $('#toolbarEditor').style.display='none';
+    $('#toolbarHome').style.display='flex';
+    $('#pageTitle').textContent = 'Древо навыков';
+    renderTreeList();
+  }
+  function showEditor(treeId){
+    const t = trees.find(x=>x.id===treeId);
+    if(!t){ showHome(); return; }
+    currentTreeId = treeId;
+    currentTree = t.data;
+    saveCurrentTreeId();
+    initIdsForTree();
+    uiState.selected=null; uiState.editing=null;
+    $('#homeView').style.display='none';
+    $('#treeView').style.display='block';
+    $('#toolbarHome').style.display='none';
+    $('#toolbarEditor').style.display='flex';
+    $('#pageTitle').textContent = t.name;
+    $('#searchInput').value='';
+    uiState.searchTerm='';
+    render();
+  }
+
+  function renderTreeList(){
+    const list = $('#treeList');
+    const empty = $('#treesEmpty');
+    if(trees.length===0){
+      list.innerHTML='';
+      empty.style.display='block';
+      return;
+    }
+    empty.style.display='none';
+    list.innerHTML = trees.map(t=>{
+      const cnt = countAll(t.data);
+      return '<li class="tree-list-item" data-tid="'+t.id+'" data-open="1">'+
+        '<span class="t-icon">◈</span>'+
+        '<div class="t-info">'+
+          '<div class="t-name">'+esc(t.name)+'</div>'+
+          '<div class="t-meta">'+cnt+' '+pluralElement(cnt)+'</div>'+
+        '</div>'+
+        '<div class="t-actions">'+
+          '<button data-act="rename" data-tid="'+t.id+'" title="Переименовать">✎</button>'+
+          '<button data-act="del" class="del" data-tid="'+t.id+'" title="Удалить">🗑</button>'+
+        '</div>'+
+      '</li>';
+    }).join('');
+  }
+  function countAll(nodes){ let c=0; for(const n of nodes){ c+=1; if(n.children) c+=countAll(n.children);} return c; }
+  function pluralElement(n){
+    const d2=n%100, d1=n%10;
+    if(d2>=11&&d2<=14) return 'элементов';
+    if(d1===1) return 'элемент';
+    if(d1>=2&&d1<=4) return 'элемента';
+    return 'элементов';
+  }
+
+  // home events
+  $('#logoBtn').addEventListener('click', showHome);
+  $('#createTreeCard').addEventListener('click', createNewTree);
+  $('#settingsCard').addEventListener('click', function(){ showPaletteDialog(); });
+  $('#paletteBtnHome').addEventListener('click', function(){ showPaletteDialog(); });
+
+  $('#treeList').addEventListener('click', function(e){
+    const btn = e.target.closest('[data-act]');
+    if(btn){
+      e.stopPropagation();
+      const tid = btn.dataset.tid;
+      if(btn.dataset.act==='rename'){ renameTree(tid); }
+      else if(btn.dataset.act==='del'){ deleteTreeConfirm(tid); }
+      return;
+    }
+    const item = e.target.closest('[data-open]');
+    if(item){ showEditor(item.dataset.tid); }
+  });
+
+  function createNewTree(){
+    showDialogInput('Название нового древа', '', function(val){
+      const name = (val || 'Новое древо').trim();
+      const t = { id: treeUid(), name: name, data: JSON.parse(JSON.stringify(DEFAULT_TREE_DATA)) };
+      trees.push(t);
+      saveTrees();
+      showEditor(t.id);
+    });
+  }
+  function renameTree(tid){
+    const t = trees.find(x=>x.id===tid); if(!t) return;
+    showDialogInput('Переименовать древо', t.name, function(val){
+      if(!val) return;
+      t.name = val.trim();
+      saveTrees();
+      if(currentTreeId===tid && currentTreeId){ $('#pageTitle').textContent = t.name; }
+      renderTreeList();
+    });
+  }
+  function deleteTreeConfirm(tid){
+    const t = trees.find(x=>x.id===tid); if(!t) return;
+    const cnt = countAll(t.data);
+    showDialogConfirm(
+      'Удалить древо',
+      'Удалить «'+t.name+'»? Включая '+cnt+' '+pluralElement(cnt)+'.',
+      { danger:true, confirmLabel:'Удалить' },
+      function(){
+        trees = trees.filter(x=>x.id!==tid);
+        if(currentTreeId===tid){ currentTreeId=null; currentTree=null; }
+        saveTrees(); saveCurrentTreeId();
+        if(!currentTreeId) showHome();
+        else renderTreeList();
+      }
+    );
+  }
+  function showDialogInput(title, currentValue, onSubmit){
+    const ov=document.createElement('div');
+    ov.className='modal-overlay';
+    ov.innerHTML =
+      '<div class="modal" role="dialog" aria-modal="true">'+
+        '<h3>'+esc(title)+'</h3>'+
+        '<input type="text" id="input-dialog" value="'+esc(currentValue||'')+'">'+
+        '<div class="actions">'+
+          '<button class="btn" data-act="cancel">Отмена</button>'+
+          '<button class="btn primary" data-act="ok">OK</button>'+
+        '</div>'+
+      '</div>';
+    document.body.appendChild(ov);
+    const inp=ov.querySelector('#input-dialog');
+    inp.focus(); inp.select();
+    function close(){ ov.remove(); }
+    ov.querySelector('[data-act="cancel"]').addEventListener('click', close);
+    ov.querySelector('[data-act="ok"]').addEventListener('click', function(){
+      const v=inp.value.trim();
+      close();
+      onSubmit(v);
+    });
+    inp.addEventListener('keydown', function(e){
+      if(e.key==='Enter'){ const v=inp.value.trim(); close(); onSubmit(v); }
+      else if(e.key==='Escape') close();
+    });
+  }
+
+  // ================= TREE RENDER =================
+  function renderStatusDot(node){
+    const eff = computeStatus(node);
+    return '<span class="status-dot s'+eff+'" data-action="cycle" data-id="'+node.id+'" title="Статус: '+STATUS_LABEL[eff]+' (клик — сменить)" style="display:none"></span>';
+  }
+  function renderProgress(node){
+    return '<div class="progress-wrap" data-progwrap>'+
+      '<div class="progress-bar"><div class="progress-fill" style="width:'+(node.progress||0)+'%"></div></div>'+
+      '<span class="progress-val">'+(node.progress||0)+'%</span>'+
+      '</div>';
+  }
+  function renderNode(node, depth){
+    const isLeaf = !node.children || node.children.length===0;
+    const isOpen = node.expanded !== false;
+    const hasKids = node.children && node.children.length>0;
+    return ''+
+      '<div class="node'+(isLeaf?' leaf-node':' has-children')+'" data-id="'+node.id+'" data-depth="'+depth+'">'+
+        '<div class="node-row" data-id="'+node.id+'" draggable="true">'+
+          '<button class="caret '+((isOpen&&hasKids)?'open':'')+'" data-action="toggle" data-id="'+node.id+'" aria-label="Развернуть/свернуть">▶</button>'+
+          '<span class="icon">'+(isLeaf?'•':'▦')+'</span>'+
+          '<div class="label'+(uiState.editing===node.id?' editing':'')+'" data-action="select" data-id="'+node.id+'">'+
+            (uiState.editing===node.id
+              ? '<input class="rename-input" data-role="rename" value="'+esc(node.name)+'" data-id="'+node.id+'">'
+              : highlight(node.name))+
+          '</div>'+
+          (uiState.showProgress ? renderProgress(node) + renderStatusDot(node) : '')+
+          '<span class="controls">'+
+            '<button title="Добавить дочерний" data-action="addchild" data-id="'+node.id+'">+</button>'+
+            '<button title="Переименовать" data-action="rename" data-id="'+node.id+'">✎</button>'+
+            '<button class="del" title="Удалить" data-action="delete" data-id="'+node.id+'">🗑</button>'+
+          '</span>'+
+        '</div>'+
+        (hasKids ? '<div class="children'+(isOpen?'':' collapsed')+'" data-children>'+
+          node.children.map(c=>renderNode(c,depth+1)).join('')+
+        '</div>' : '')+
+      '</div>';
+  }
+
+  function render(){
+    if(!currentTree){ return; }
+    reindex();
+    if(currentTree.length===0){
+      $('#tree').style.display='none';
+      $('#emptyState').style.display='block';
+    } else {
+      $('#tree').style.display='block';
+      $('#emptyState').style.display='none';
+      const term = uiState.searchTerm.trim();
+      if(term){
+        uiState.matchedPaths.clear();
+        const found=[];
+        for(const root of currentTree) findMatches(root, term, [], found);
+        treeEl.innerHTML = found.map(f=>renderNode(f.node,0)).join('');
+      } else {
+        uiState.matchedPaths.clear();
+        treeEl.innerHTML = currentTree.map(n=>renderNode(n,0)).join('');
+      }
+    }
+    $('#nodeCount').textContent = countAll(currentTree) + ' навыков';
+    document.querySelectorAll('.status-dot').forEach(dot=>{ dot.style.display='inline-block'; });
+    if(uiState.editing){
+      const inp = document.querySelector('input[data-role="rename"]');
+      if(inp){ inp.focus(); inp.select(); }
+    }
+  }
+
+  // ================= node actions =================
+  function getNode(id){ reindex(); return nodesMap.get(id)||null; }
+  function toggleOpen(id){ const n=getNode(id); if(!n)return; n.expanded = n.expanded!==false?false:true; saveTrees(); render(); }
+  function selectNode(id){ uiState.selected=id; updateSelectedUI(); }
+  function updateSelectedUI(){ document.querySelectorAll('.node-row').forEach(r=>r.classList.toggle('selected', r.dataset.id===uiState.selected)); }
+  function startRename(id){ uiState.editing=id; render(); }
+  function commitRename(id,newName){
+    const n=getNode(id); if(!n)return;
+    const val=(newName||'').trim();
+    if(!val){ toast('Имя не может быть пустым',true); uiState.editing=null; render(); return; }
+    n.name=val; uiState.editing=null; saveTrees(); render();
+  }
+  function promptAddChild(id){
+    const n=getNode(id); if(!n)return;
+    const child=createNode('',n);
+    n.children=n.children||[]; n.children.push(child); n.expanded=true;
+    saveTrees(); uiState.editing=child.id; render();
+  }
+  function addRoot(){
+    const root=createNode('');
+    currentTree.push(root);
+    saveTrees(); uiState.editing=root.id; render();
+  }
+  function deleteNodeConfirm(id){
+    const n=getNode(id); if(!n)return;
+    const cnt=countAll([n]); const label=cnt+' '+pluralElement(cnt);
+    showDialogConfirm('Удалить ветку','Удалить «'+n.name+'»? Включая дочерние ('+label+').',
+      {danger:true,confirmLabel:'Удалить'},
+      function(){ removeNode(n); if(uiState.selected===id)uiState.selected=null; saveTrees(); render(); });
+  }
+  function cycleStatus(id){ const n=getNode(id); if(!n)return; n.status=(n.status+1)%3; saveTrees(); render(); }
+  function updateProgress(id,val){ const n=getNode(id); if(!n)return; n.progress=Math.max(0,Math.min(100,+val)); if(n.progress>0&&n.status===0)n.status=1; saveTrees(); }
+
+  // ================= tree events =================
+  treeEl.addEventListener('click', function(e){
+    const target=e.target;
+    target.mark=true;
+    setTimeout(()=>{ if(target.mark)target.mark=false; },0);
+    if(target.dataset && target.dataset.action){
+      const id=target.dataset.id; const act=target.dataset.action;
+      if(act==='toggle')toggleOpen(id);
+      else if(act==='select'){ selectNode(id); showDescriptionDialog(id); }
+      else if(act==='addchild')promptAddChild(id);
+      else if(act==='rename')startRename(id);
+      else if(act==='delete')deleteNodeConfirm(id);
+      else if(act==='cycle')cycleStatus(id);
+      e.preventDefault(); return;
+    }
+    if(target && target.closest && target.closest('.progress-wrap')){ e.preventDefault(); return; }
+  });
+  treeEl.addEventListener('dblclick', function(e){
+    const row=e.target.closest?e.target.closest('.node-row'):null;
+    if(row && (e.target.classList.contains('label')||e.target.classList.contains('icon'))){
+      selectNode(row.dataset.id); showDescriptionDialog(row.dataset.id);
+    }
+  });
+  treeEl.addEventListener('keydown', function(e){
+    if(e.key==='Enter' && e.target.classList.contains('rename-input')) commitRename(e.target.dataset.id,e.target.value);
+    else if(e.key==='Escape' && e.target.classList.contains('rename-input')){ uiState.editing=null; render(); }
+  });
+
+  // context menu
+  let ctxMenu=null;
+  treeEl.addEventListener('contextmenu', function(e){
+    const row=e.target.closest?e.target.closest('.node-row'):null;
+    if(row){ e.preventDefault(); showContextMenu(row.dataset.id,e.clientX,e.clientY); }
+  });
+  document.addEventListener('click', function(e){ if(ctxMenu && !e.target.closest('.context-menu')) hideContextMenu(); });
+  function showContextMenu(id,x,y){
+    hideContextMenu();
+    const n=getNode(id);
+    ctxMenu=document.createElement('div');
+    ctxMenu.className='context-menu';
+    ctxMenu.innerHTML=''+
+      '<button data-act="addchild">+ Добавить дочерний</button>'+
+      '<button data-act="addsibling">+ Добавить соседний</button>'+
+      '<button data-act="rename">✎ Переименовать</button>'+
+      '<div class="sep"></div>'+
+      '<button data-act="progress">◔ Скрыть/показать прогресс</button>'+
+      '<div class="sep"></div>'+
+      '<button data-act="delete" class="danger">🗑 Удалить</button>';
+    ctxMenu.dataset.id=id;
+    document.body.appendChild(ctxMenu);
+    const rect=ctxMenu.getBoundingClientRect();
+    ctxMenu.style.left=Math.min(x,window.innerWidth-rect.width-8)+'px';
+    ctxMenu.style.top=Math.min(y,window.innerHeight-rect.height-8)+'px';
+    ctxMenu.addEventListener('click',function(ev){
+      const btn=ev.target.closest('button'); if(!btn)return;
+      hideContextMenu();
+      switch(btn.dataset.act){
+        case 'addchild': promptAddChild(id); break;
+        case 'addsibling':{
+          const node=getNode(id); if(!node)break;
+          if(node.parentId){
+            const p=nodesMap.get(node.parentId);
+            const nb=createNode('',p); p.children.splice(p.children.indexOf(node)+1,0,nb);
+            saveTrees(); uiState.editing=nb.id; render();
+          } else {
+            const nb=createNode(''); currentTree.splice(currentTree.indexOf(node)+1,0,nb); saveTrees(); uiState.editing=nb.id; render();
+          }
+          break;
+        }
+        case 'rename': startRename(id); break;
+        case 'progress': uiState.showProgress=!uiState.showProgress; render(); break;
+        case 'delete': deleteNodeConfirm(id); break;
+      }
+    });
+  }
+  function hideContextMenu(){ if(ctxMenu){ ctxMenu.remove(); ctxMenu=null; } }
+
+  // drag & drop
+  treeEl.addEventListener('dragstart', function(e){
+    const row=e.target.closest?e.target.closest('.node-row'):null;
+    if(!row)return;
+    const id=row.dataset.id; dragState={id:id};
+    row.classList.add('drag-source');
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain',id);
+    setTimeout(()=>{ drawGhost(row); },0);
+  });
+  treeEl.addEventListener('dragend', function(){
+    clearGhost();
+    document.querySelectorAll('.node-row').forEach(r=>r.classList.remove('drag-source','dragover'));
+    dragState=null;
+  });
+  treeEl.addEventListener('dragover', function(e){
+    e.preventDefault();
+    const row=e.target.closest?e.target.closest('.node-row'):null;
+    document.querySelectorAll('.node-row').forEach(r=>r.classList.remove('dragover','sibling-dr-target'));
+    if(!row || !dragState || row.dataset.id===dragState.id){ clearGhost(); return; }
+    const target=getNode(row.dataset.id);
+    if(target && target.children && target.children.length>0){ row.classList.add('dragover'); moveGhost(row,'center'); }
+    else { row.classList.add('sibling-dr-target'); moveGhost(row,'bottom'); }
+  });
+  treeEl.addEventListener('drop', function(e){
+    e.preventDefault();
+    const row=e.target.closest?e.target.closest('.node-row'):null;
+    document.querySelectorAll('.node-row').forEach(r=>r.classList.remove('dragover','sibling-dr-target'));
+    if(!row || !dragState || row.dataset.id===dragState.id){ clearGhost(); dragState=null; return; }
+    const draggedId=dragState.id; const dragged=getNode(draggedId); const target=getNode(row.dataset.id);
+    if(!dragged||!target)return;
+    let p=target,ancestor=false;
+    while(p && p.parentId){ if(p.id===draggedId){ancestor=true;break;} p=nodesMap.get(p.parentId); }
+    if(ancestor){ toast('Нельзя переместить внутрь собственного потомка',true); clearGhost(); return; }
+    removeNode(dragged);
+    if(target.children && target.children.length>0){ target.children.push(dragged); dragged.parentId=target.id; target.expanded=true; }
+    else {
+      const tParent=target.parentId?nodesMap.get(target.parentId):null;
+      if(tParent){ const i=tParent.children.indexOf(target); tParent.children.splice(i+1,0,dragged); dragged.parentId=tParent.id; }
+      else { const i=currentTree.indexOf(target); currentTree.splice(i+1,0,dragged); dragged.parentId=null; }
+    }
+    uiState.selected=dragged.id; saveTrees(); render();
+    clearGhost(); dragState=null;
+  });
+  function drawGhost(row){ if(!dragState)return; const rect=row.getBoundingClientRect(); const g=document.createElement('div'); g.className='drag-ghost'; g.innerHTML=esc(row.querySelector('.label').textContent.trim()); document.body.appendChild(g); dragState.ghost=g; g.style.left=rect.left+'px'; g.style.top=rect.top+'px'; g.style.width=rect.width+'px'; }
+  function moveGhost(row,pos){ if(!dragState.ghost)return; const rect=row.getBoundingClientRect(); const gr=dragState.ghost.getBoundingClientRect(); dragState.ghost.style.top=(pos==='center'?(rect.top+rect.height/2-gr.height/2):(rect.bottom-gr.height))+'px'; }
+  function clearGhost(){ if(dragState&&dragState.ghost){ dragState.ghost.remove(); dragState.ghost=null; } }
+
+  // editor toolbar
+  $('#addRootBtn').addEventListener('click', addRoot);
+  $('#emptyAddBtn').addEventListener('click', addRoot);
+  $('#searchInput').addEventListener('input', function(e){ uiState.searchTerm=e.target.value; render(); });
+
+  $('#resetBtn').addEventListener('click', function(){
+    showDialogConfirm('Сбросить дерево','Сбросить всё дерево к начальному состоянию? Текущие данные будут потеряны.',
+      {danger:true,confirmLabel:'Сбросить'},
+      function(){
+        currentTree = JSON.parse(JSON.stringify(DEFAULT_TREE_DATA));
+        const t = trees.find(x=>x.id===currentTreeId); if(t) t.data=currentTree;
+        initIdsForTree();
+        uiState.selected=null; uiState.editing=null; uiState.searchTerm='';
+        $('#searchInput').value='';
+        saveTrees(); render(); toast('Дерево сброшено');
+      });
+  });
+
+  $('#exportBtn').addEventListener('click', function(){
+    const blob=new Blob([JSON.stringify(currentTree,null,2)],{type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='drevo-navykov.json';
+    a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  });
+  $('#importBtn').addEventListener('click', function(){ $('#fileInput').click(); });
+  $('#fileInput').addEventListener('change', function(e){
+    const file=e.target.files[0]; if(!file)return;
+    const reader=new FileReader();
+    reader.onload=function(){
+      try{
+        const parsed=JSON.parse(reader.result);
+        if(!Array.isArray(parsed)) throw new Error('not array');
+        showDialogConfirm('Импортировать дерево','Импортировать и заменить текущее дерево?',{confirmLabel:'Импортировать'},
+          function(){
+            currentTree=parsed;
+            const t=trees.find(x=>x.id===currentTreeId); if(t) t.data=parsed;
+            initIdsForTree(); saveTrees(); render();
+            toast('Импортировано: '+countAll(parsed)+' навыков');
+          });
+      }catch(err){ toast('Неверный формат JSON',true); }
+      e.target.value='';
+    };
+    reader.readAsText(file);
+  });
+
+  document.addEventListener('click', function(e){
+    if(e.target.closest('.progress-val')){
+      const wrap=e.target.closest('.progress-wrap');
+      const id=wrap.closest('.node-row').dataset.id;
+      const n=getNode(id);
+      showDialogProgress(id,n.progress);
+    }
+  });
+
+  // ================= dialogs =================
+  function toast(msg,isError,keep){
+    const t=$('#toast');
+    t.textContent=msg;
+    t.className='toast'+(isError?' error':'')+(keep?' show':'');
+    t.classList.add('show');
+    clearTimeout(t._t);
+    t._t=setTimeout(()=>t.classList.remove('show'), keep?2000:2200);
+  }
+  function dismissDialog(){ const ov=document.querySelector('.modal-overlay'); if(ov) ov.remove(); }
+  function showDialogConfirm(title,message,opts,onConfirm){
+    const o=opts||{};
+    const ov=document.createElement('div');
+    ov.className='modal-overlay';
+    ov.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h3>'+esc(title)+'</h3><p>'+esc(message)+'</p><div class="actions"><button class="btn" data-act="cancel">Отмена</button><button class="btn'+(o.danger?' danger':' primary')+'" data-act="ok">'+esc(o.confirmLabel||'OK')+'</button></div></div>';
+    document.body.appendChild(ov);
+    ov.querySelector('[data-act="cancel"]').focus();
+    ov.addEventListener('click',function(e){
+      const act=e.target.closest('[data-act]'); if(!act)return;
+      if(act.dataset.act==='cancel'){ dismissDialog(); return; }
+      dismissDialog(); if(onConfirm) onConfirm();
+    });
+  }
+  function showDialogProgress(nodeId,current){
+    const n=getNode(nodeId); if(!n)return;
+    const ov=document.createElement('div');
+    ov.className='modal-overlay';
+    ov.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h3>Прогресс: '+esc(n.name)+'</h3><label for="prog-range-id">Уровень освоения</label><input type="range" id="prog-range-id" class="prog-slider" min="0" max="100" step="5" value="'+(current||0)+'"><p class="prog-val" id="prog-val-out" style="text-align:center;font-size:20px;font-weight:700;margin-top:10px">'+(current||0)+'%</p><div class="actions"><button class="btn" data-act="cancel">Отмена</button><button class="btn primary" data-act="ok">Сохранить</button></div></div>';
+    document.body.appendChild(ov);
+    const range=ov.querySelector('#prog-range-id'); const out=ov.querySelector('#prog-val-out');
+    range.addEventListener('input',function(){ out.textContent=range.value+'%'; });
+    range.focus();
+    ov.querySelector('[data-act="cancel"]').addEventListener('click',dismissDialog);
+    ov.querySelector('[data-act="ok"]').addEventListener('click',function(){ updateProgress(nodeId,parseInt(range.value,10)); dismissDialog(); });
+  }
+  function showDescriptionDialog(nodeId){
+    const n=getNode(nodeId); if(!n)return;
+    const children=n.children||[];
+    const hasKids=children.length>0;
+    const isRoot=!n.parentId;
+    let childrenHtml;
+    if(hasKids){
+      childrenHtml='<ul>'+children.map(c=>{
+        const eff=computeStatus(c);
+        const dotColor={0:'var(--muted)',1:'var(--warn)',2:'var(--ok)'}[eff]||'var(--muted)';
+        const leaf=(c.children&&c.children.length>0)?'<span class="leaf">▦</span>':'';
+        const prog=(c.progress||0)+'%';
+        return '<li><span class="dot-n" style="background:'+dotColor+'"></span><span style="flex:1">'+esc(c.name)+'</span><span style="font-size:12px">'+prog+'</span>'+leaf+'</li>';
+      }).join('')+'</ul>';
+    } else { childrenHtml='<div class="empty">Дочерних навыков нет</div>'; }
+    const ov=document.createElement('div');
+    ov.className='modal-overlay';
+    ov.innerHTML='<div class="modal modal-wide" role="dialog" aria-modal="true"><h3>'+esc(n.name)+'<span class="sub">'+(isRoot?'Корневая ветка':'Ветка')+'</span></h3><div class="desc-meta">Статус: <span style="color:'+({0:'var(--muted)',1:'var(--warn)',2:'var(--ok)'}[computeStatus(n)]||'var(--muted)')+'">'+STATUS_LABEL[computeStatus(n)]+'</span> · Прогресс: '+((n.progress)||0)+'%</div><label for="desc-input-'+nodeId+'">Описание</label><textarea id="desc-input-'+nodeId+'" data-role="desc" placeholder="Введите описание этой ветки…">'+esc(n.description||'')+'</textarea><div class="desc-children"><h4>Дочерние навыки ('+children.length+')</h4>'+childrenHtml+'</div><div class="actions"><button class="btn" data-act="cancel">Закрыть</button><button class="btn primary" data-act="save-desc">Сохранить</button></div></div>';
+    document.body.appendChild(ov);
+    const ta=ov.querySelector('[data-role="desc"]');
+    ov.querySelector('[data-act="cancel"]').addEventListener('click',dismissDialog);
+    ov.querySelector('[data-act="save-desc"]').addEventListener('click',function(){ n.description=ta.value; saveTrees(); dismissDialog(); toast('Описание сохранено'); });
+    ta.focus();
+  }
+
+  // ================= palette =================
+  const PALETTE_KEY='drevo-palette-v1';
+  const PALETTES=[
+    {id:'dark',name:'Тёмная (по умолчанию)',swatches:['#0f1420','#6c8bff','#e8ecf5'],vars:{bg:'#0f1420',bgHero:'#1a2340',header:'rgba(15,20,32,.7)',panel:'#171e30',panel2:'#1e2740',line:'#2b3554',text:'#e8ecf5',muted:'#93a0bf',accent:'#6c8bff',accent2:'#8a5bff'}},
+    {id:'light',name:'Светлая',swatches:['#f4f6fb','#3d6bff','#1a2333'],vars:{bg:'#f4f6fb',bgHero:'#e3e9f7',header:'rgba(255,255,255,.78)',panel:'#ffffff',panel2:'#eef1f8',line:'#d8deec',text:'#1a2333',muted:'#5c6b7e',accent:'#3d6bff',accent2:'#6b3dff'}},
+    {id:'forest',name:'Лесная',swatches:['#0e1f17','#34c78c','#e6f2ec'],vars:{bg:'#0e1f17',bgHero:'#183629',header:'rgba(14,31,23,.7)',panel:'#14281f',panel2:'#1c352b',line:'#2b4a3d',text:'#e6f2ec',muted:'#8fb09f',accent:'#34c78c',accent2:'#1fb57a'}},
+    {id:'sunset',name:'Закат',swatches:['#241520','#ff7b6b','#ffe9ee'],vars:{bg:'#241520',bgHero:'#3a1c2e',header:'rgba(36,21,32,.72)',panel:'#2d1c2b',panel2:'#3d2540',line:'#5a3350',text:'#ffe9ee',muted:'#c798b5',accent:'#ff7b6b',accent2:'#d4558f'}},
+    {id:'ocean',name:'Океан',swatches:['#06202c','#2ec4c9','#e2f5f8'],vars:{bg:'#06202c',bgHero:'#0b3447',header:'rgba(6,32,44,.72)',panel:'#0a2c3a',panel2:'#10394d',line:'#1c5068',text:'#e2f5f8',muted:'#8fb6c5',accent:'#2ec4c9',accent2:'#1f9fb5'}}
+  ];
+  function getPalette(){
+    try{ const raw=localStorage.getItem(PALETTE_KEY); if(raw){ const p=JSON.parse(raw); if(p&&p.vars)return p; } }catch(e){}
+    return PALETTES[0];
+  }
+  function applyPalette(p){
+    const r=document.documentElement.style;
+    const vars={'--bg':p.vars.bg,'--bg-hero':p.vars.bgHero,'--header-bg':p.vars.header,'--panel':p.vars.panel,'--panel-2':p.vars.panel2,'--line':p.vars.line,'--text':p.vars.text,'--muted':p.vars.muted,'--accent':p.vars.accent,'--accent-2':p.vars.accent2};
+    for(const k in vars) r.setProperty(k,vars[k]);
+    try{ localStorage.setItem(PALETTE_KEY,JSON.stringify(p)); }catch(e){}
+  }
+  function showPaletteDialog(){
+    const current=getPalette();
+    const presetsHtml=PALETTES.map(pt=>{ const sw=pt.swatches.map(c=>'<span class="swatch" style="background:'+c+'"></span>').join(''); return '<button class="palette-preset'+(pt.id===current.id?' active':'')+'" data-preset="'+pt.id+'"><span class="swatches">'+sw+'</span><span class="pname">'+esc(pt.name)+'</span></button>'; }).join('');
+    const ov=document.createElement('div');
+    ov.className='modal-overlay';
+    ov.innerHTML='<div class="modal modal-wide" role="dialog" aria-modal="true"><h3>Палитра</h3><p class="palette-note">Выберите готовую тему или настройте три цвета отдельно: фон, акцент значков и цвет надписей.</p><div class="palette-presets">'+presetsHtml+'</div><div class="palette-pickers"><div class="palette-picker-row"><label>Фон</label><input type="color" data-var="bg" value="'+toHex(current.vars.bg)+'"><span class="preview" data-preview="bg"></span><span class="hex" data-hex="bg"></span></div><div class="palette-picker-row"><label>Значки</label><input type="color" data-var="accent" value="'+toHex(current.vars.accent)+'"><span class="preview" data-preview="accent"></span><span class="hex" data-hex="accent"></span></div><div class="palette-picker-row"><label>Надписи</label><input type="color" data-var="text" value="'+toHex(current.vars.text)+'"><span class="preview" data-preview="text"></span><span class="hex" data-hex="text"></span></div></div><div class="actions"><button class="btn" data-act="cancel">Закрыть</button><button class="btn primary" data-act="ok">Применить</button></div></div>';
+    document.body.appendChild(ov);
+    const custom=JSON.parse(JSON.stringify(current.vars));
+    function setHexDisplay(v){ const input=ov.querySelector('[data-var="'+v+'"]'); const prev=ov.querySelector('[data-preview="'+v+'"]'); const hex=ov.querySelector('[data-hex="'+v+'"]'); if(prev)prev.style.background=input.value; if(hex)hex.textContent=input.value.toUpperCase(); }
+    ['bg','accent','text'].forEach(setHexDisplay);
+    ov.querySelectorAll('[data-preset]').forEach(btn=>{
+      btn.addEventListener('click',function(){
+        ov.querySelectorAll('[data-preset]').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        const pres=PALETTES.find(p=>p.id===btn.dataset.preset); if(!pres)return;
+        applyPalette(pres);
+        ['bg','accent','text'].forEach(v=>{ const input=ov.querySelector('[data-var="'+v+'"]'); const pv=pres.vars[v==='bg'?'bg':(v==='accent'?'accent':'text')]; input.value=toHex(pv); setHexDisplay(v); });
+        Object.assign(custom,pres.vars);
+      });
+    });
+    ov.querySelectorAll('.palette-picker-row input[type=color]').forEach(input=>{
+      input.addEventListener('input',function(){
+        const v=input.dataset.var; custom[v]=input.value; setHexDisplay(v);
+        const varMap={bg:'--bg',accent:'--accent',text:'--text'};
+        document.documentElement.style.setProperty(varMap[v],input.value);
+        ov.querySelectorAll('[data-preset]').forEach(b=>b.classList.remove('active'));
+      });
+    });
+    ov.querySelector('[data-act="cancel"]').addEventListener('click',function(){ applyPalette(current); dismissDialog(); });
+    ov.querySelector('[data-act="ok"]').addEventListener('click',function(){
+      const full={id:'custom',name:'Своя палитра',swatches:[custom.bg,custom.accent,custom.text],vars:Object.assign({},current.vars,{bg:custom.bg,accent:custom.accent,text:custom.text})};
+      applyPalette(full); dismissDialog(); toast('Палитра применена');
+    });
+  }
+  function toHex(str){
+    const s=String(str).trim();
+    if(s[0]==='#'){ if(s.length===4)return '#'+s[1]+s[1]+s[2]+s[2]+s[3]+s[3]; return s.slice(0,7); }
+    const m=s.match(/(\d+)[,\s]+(\d+)[,\s]+(\d+)/);
+    if(m){ const to2=x=>{ const h=parseInt(x,10).toString(16); return h.length===1?'0'+h:h; }; return '#'+to2(m[1])+to2(m[2])+to2(m[3]); }
+    return '#888888';
+  }
+
+  // ================= init =================
+  applyPalette(getPalette());
+
+  // If there are existing trees, optionally open last one or show home.
+  const lastId = loadCurrentTreeId();
+  if(lastId && trees.some(t=>t.id===lastId)){
+    showEditor(lastId);
+  } else {
+    showHome();
+  }
+})();
+</script>
+</body>
+</html>

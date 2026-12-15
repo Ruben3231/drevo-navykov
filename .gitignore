@@ -1,0 +1,6 @@
+# Игнорируем служебное
+.multitool/
+.office-verify/
+*.jpeg
+*.jpg
+*.png
